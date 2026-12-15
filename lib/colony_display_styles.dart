@@ -305,6 +305,15 @@ class ColonyShowcaseCard extends StatelessWidget {
       colony.species,
       colony.nestType,
     ].whereType<String>().where((value) => value.isNotEmpty).join(' · ');
+    final identity = _Identity(
+      tagOrder: tagOrder,
+      colony: colony,
+      cover: cover,
+      accent: accent,
+      description: description,
+      compact: compact,
+      workers: workers,
+    );
     final days = colony.husbandryDays(DateTime.now());
     final metrics = <({IconData icon, String label, int? count})>[
       (icon: Icons.workspace_premium_rounded, label: '蚁后', count: queens),
@@ -334,105 +343,11 @@ class ColonyShowcaseCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (!compact)
-                  Stack(
-                    children: [
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 105),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _Identity(
-                              tagOrder: tagOrder,
-                              colony: colony,
-                              cover: cover,
-                              accent: accent,
-                              description: description,
-                              compact: false,
-                            ),
-                            const SizedBox(height: 8),
-                            Padding(
-                              padding: const EdgeInsets.only(right: 108),
-                              child: _Tags(
-                                colony: colony,
-                                workers: workers,
-                                order: tagOrder,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Stack(
-                          children: [
-                            Positioned.fill(
-                              child: IgnorePointer(
-                                child: ShaderMask(
-                                  blendMode: BlendMode.dstIn,
-                                  shaderCallback: (bounds) => LinearGradient(
-                                    colors: const [
-                                      Colors.transparent,
-                                      Colors.white,
-                                      Colors.white,
-                                    ],
-                                    stops: [
-                                      0,
-                                      (20 / bounds.width).clamp(0, 1),
-                                      1,
-                                    ],
-                                  ).createShader(bounds),
-                                  child: ShaderMask(
-                                    blendMode: BlendMode.dstIn,
-                                    shaderCallback: (bounds) => LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: const [
-                                        Colors.transparent,
-                                        Colors.white,
-                                        Colors.white,
-                                      ],
-                                      stops: [
-                                        0,
-                                        (20 / bounds.height).clamp(0, 1),
-                                        1,
-                                      ],
-                                    ).createShader(bounds),
-                                    child: ColoredBox(
-                                      color: _ShowcasePalette(context).panel,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.only(left: 20, top: 20),
-                              child: _LargeDuration(
-                                days: days,
-                                onTap: days == null ? onDurationTap : null,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  )
-                else
+                if (compact)
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: _Identity(
-                          tagOrder: tagOrder,
-                          colony: colony,
-                          cover: cover,
-                          accent: accent,
-                          description: description,
-                          compact: true,
-                          workers: workers,
-                        ),
-                      ),
+                      Expanded(child: identity),
                       const SizedBox(width: 6),
                       _DurationPill(
                         days: days,
@@ -440,6 +355,19 @@ class ColonyShowcaseCard extends StatelessWidget {
                         color: accent,
                       ),
                     ],
+                  )
+                else
+                  _ShowcaseHeader(
+                    identity: identity,
+                    tags: _Tags(
+                      colony: colony,
+                      workers: workers,
+                      order: tagOrder,
+                    ),
+                    duration: _LargeDuration(
+                      days: days,
+                      onTap: days == null ? onDurationTap : null,
+                    ),
                   ),
                 const SizedBox(height: 12),
                 Container(
@@ -519,6 +447,49 @@ class ColonyShowcaseCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ShowcaseHeader extends StatelessWidget {
+  const _ShowcaseHeader({
+    required this.identity,
+    required this.tags,
+    required this.duration,
+  });
+
+  final Widget identity;
+  final Widget tags;
+  final Widget duration;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      Widget besideDuration(Widget leading, double fraction) => Row(
+        children: [
+          Expanded(child: leading),
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: constraints.maxWidth * fraction,
+            ),
+            child: duration,
+          ),
+        ],
+      );
+
+      const gap = SizedBox(height: 8);
+      if (constraints.maxWidth < 280 ||
+          MediaQuery.textScalerOf(context).scale(14) > 18) {
+        return Column(children: [identity, gap, besideDuration(tags, .5)]);
+      }
+      return besideDuration(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [identity, gap, tags],
+        ),
+        .32,
+      );
+    },
+  );
 }
 
 class _Identity extends StatelessWidget {
@@ -695,9 +666,12 @@ class _LargeDuration extends StatelessWidget {
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
     child: days == null
-        ? Text(
-            '补充入手日期 ›',
-            style: TextStyle(color: _ShowcasePalette(context).muted),
+        ? FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '补充入手日期 ›',
+              style: TextStyle(color: _ShowcasePalette(context).muted),
+            ),
           )
         : Column(
             crossAxisAlignment: CrossAxisAlignment.end,

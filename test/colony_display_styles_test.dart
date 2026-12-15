@@ -109,6 +109,79 @@ void main() {
     }
   }
 
+  for (final (width, scale, days) in [
+    (363.0, 1.0, 27),
+    (320.0, 1.0, 53),
+    (320.0, 1.5, 1234),
+    (390.0, 2.0, 123),
+    (430.0, 1.0, 1234),
+    (320.0, 1.3, null),
+  ]) {
+    testWidgets(
+      'showcase separates duration and metadata at ${width.toInt()}px, scale $scale',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(width, 800);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        final arrival = days == null
+            ? null
+            : DateTime(now.year, now.month, now.day - days);
+        final entry = Colony(
+          id: 'harvester',
+          name: '原生收获蚁',
+          species: '野蛮收获蚁（原生收获蚁）',
+          acquiredOn: arrival,
+          createdAt: now,
+          updatedAt: now,
+        );
+        var editingDate = false;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: antKeepTheme(ThemeColor.mistBlue),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: ColonyShowcaseCard(
+                  style: ColonyDisplayStyle.showcase,
+                  colony: entry,
+                  population: const GrowthPopulation(workers: 80),
+                  queens: 1,
+                  workers: 80,
+                  dueTasks: const [],
+                  onTap: () {},
+                  onDurationTap: () => editingDate = true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final labels = days == null ? ['补充入手日期 ›'] : ['已养殖', '$days', '天'];
+        for (final label in labels) {
+          final bounds = tester.getRect(find.text(label));
+          for (final text in [entry.name, entry.species!, '小群']) {
+            expect(
+              tester.getRect(find.text(text)).overlaps(bounds),
+              isFalse,
+              reason: '$text overlaps $label',
+            );
+          }
+        }
+        if (days == null) {
+          await tester.tap(find.text('补充入手日期 ›'));
+          expect(editingDate, isTrue);
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('showcase and compact share the single-row toolbar', (
     tester,
   ) async {
